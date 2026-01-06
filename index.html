@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medical Lab Billing System | Dr. Asif Raza Abbasi</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/localforage/1.10.0/localforage.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        :root {
+            --excel-green: #217346; --excel-light-green: #e7f4e4; --excel-blue: #1f4e7a; --excel-gray: #f3f3f3;
+            --excel-border: #c6c6c6; --excel-header: #f2f2f2; --excel-alt-row: #f9f9f9; --excel-total: #d9e1f2;
+        }
+        body { background-color: #f0f0f0; color: #333; line-height: 1.6; padding: 10px; }
+        
+        /* Header */
+        .excel-header {
+            background: linear-gradient(135deg, #217346, #1a5c38); color: white; padding: 15px; border-radius: 8px;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-bottom: 15px;
+        }
+        .logo { display: flex; align-items: center; gap: 15px; }
+        .logo i { font-size: 2.5rem; color: white; }
+        .logo h1 { font-size: 1.8rem; font-weight: 700; }
+        .logo span { font-size: 0.9rem; opacity: 0.9; }
+        
+        /* Ribbon */
+        .excel-ribbon {
+            background: white; padding: 12px; border-radius: 8px; margin-bottom: 10px;
+            display: flex; flex-wrap: wrap; gap: 10px; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .ribbon-group { display: flex; gap: 8px; align-items: center; padding-right: 15px; border-right: 1px solid #ddd; }
+        .ribbon-group:last-child { border-right: none; }
+        .btn {
+            padding: 8px 16px; border: 1px solid #ddd; border-radius: 5px; cursor: pointer;
+            font-size: 0.9rem; display: flex; align-items: center; gap: 8px; transition: all 0.3s;
+            background: white; font-weight: 500;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 3px 8px rgba(0,0,0,0.15); }
+        .btn-primary { background: #1f4e7a; color: white; border-color: #1f4e7a; }
+        .btn-success { background: #217346; color: white; border-color: #217346; }
+        .btn-warning { background: #e67e22; color: white; border-color: #e67e22; }
+        .btn-danger { background: #c0392b; color: white; border-color: #c0392b; }
+        
+        /* Tabs */
+        .sheet-tabs {
+            display: flex; background: #eaeaea; border-radius: 8px 8px 0 0; overflow-x: auto;
+            padding: 10px 10px 0; margin-bottom: -1px;
+        }
+        .sheet-tab {
+            padding: 10px 20px; background: #f0f0f0; border: 1px solid #ddd; border-bottom: none;
+            border-radius: 8px 8px 0 0; margin-right: 5px; cursor: pointer; font-weight: 500;
+            white-space: nowrap; min-width: 120px; text-align: center;
+        }
+        .sheet-tab.active { background: white; font-weight: 700; color: #1f4e7a; }
+        
+        /* Main Grid */
+        .excel-sheet {
+            background: white; border: 1px solid #ddd; border-radius: 0 0 8px 8px;
+            overflow: auto; max-height: 50vh; box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .excel-grid {
+            display: grid; min-width: 1500px;
+            grid-template-columns: 50px 100px 100px 150px 70px 80px 120px 120px 120px 150px 100px 100px 120px 100px 100px;
+        }
+        .grid-header {
+            background: #f8f9fa; font-weight: 700; position: sticky; top: 0; z-index: 10;
+            border-bottom: 2px solid #ddd; color: #1f4e7a;
+        }
+        .grid-cell {
+            padding: 10px; border-right: 1px solid #eee; border-bottom: 1px solid #eee;
+            min-height: 40px; display: flex; align-items: center; overflow: hidden;
+        }
+        .grid-row:nth-child(even) .grid-cell { background: #f9f9f9; }
+        .grid-row:hover .grid-cell { background: #e8f4ff; }
+        
+        /* Summary Panels */
+        .panels-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px; margin-top: 20px; }
+        .panel {
+            background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+        }
+        .panel-header {
+            background: linear-gradient(135deg, #1f4e7a, #2c3e50); color: white; padding: 15px;
+            font-weight: 700; font-size: 1.1rem; display: flex; justify-content: space-between;
+        }
+        .panel-content { padding: 20px; }
+        .summary-item p { margin: 10px 0; padding: 8px; background: #f8f9fa; border-radius: 5px; }
+        .summary-item strong { color: #217346; font-size: 1.1rem; }
+        
+        /* Footer */
+        footer {
+            text-align: center; margin-top: 30px; padding: 20px; background: white; border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1); color: #555;
+        }
+        .developer { color: #1f4e7a; font-weight: 700; font-size: 1.2rem; }
+        
+        /* Notification */
+        .notification {
+            position: fixed; top: 20px; right: 20px; padding: 15px 20px; background: #217346;
+            color: white; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 10000;
+            display: none; align-items: center; justify-content: space-between; min-width: 300px;
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            .excel-header { flex-direction: column; text-align: center; gap: 15px; }
+            .logo { flex-direction: column; text-align: center; }
+            .excel-ribbon { justify-content: center; }
+            .ribbon-group { border-right: none; justify-content: center; }
+            .panels-container { grid-template-columns: 1fr; }
+            .excel-grid { min-width: 1200px; }
+        }
+        
+        /* Print Styles */
+        @media print {
+            .excel-ribbon, footer, .btn { display: none !important; }
+            .excel-sheet { max-height: none; overflow: visible; }
+            body { background: white; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="excel-header">
+        <div class="logo">
+            <i class="fas fa-vial"></i>
+            <div>
+                <h1>Medical Lab Billing System</h1>
+                <span>Dr. Asif Raza Abbasi | Offline Web App</span>
+            </div>
+        </div>
+        <div style="text-align: right;">
+            <h3 id="currentMonth">January 2026</h3>
+            <div style="font-size: 0.8rem; margin-top: 5px; opacity: 0.9;">
+                <i class="fas fa-database"></i> Data saved in browser
+            </div>
+        </div>
+    </div>
+    
+    <!-- Ribbon Menu -->
+    <div class="excel-ribbon">
+        <div class="ribbon-group">
+            <button class="btn btn-success" onclick="addNewMonth()">
+                <i class="fas fa-plus"></i> New Month
+            </button>
+            <button class="btn btn-primary" onclick="saveData()">
+                <i class="fas fa-save"></i> Save Now
+            </button>
+        </div>
+        
+        <div class="ribbon-group">
+            <button class="btn" onclick="addNewRow()">
+                <i class="fas fa-plus-circle"></i> Add Row
+            </button>
+            <button class="btn" onclick="deleteSelectedRow()">
+                <i class="fas fa-trash"></i> Delete Row
+            </button>
+        </div>
+        
+        <div class="ribbon-group">
+            <button class="btn btn-success" onclick="showSummary()">
+                <i class="fas fa-chart-bar"></i> Summary
+            </button>
+            <button class="btn" onclick="exportToExcel()">
+                <i class="fas fa-file-excel"></i> Export Excel
+            </button>
+        </div>
+        
+        <div class="ribbon-group">
+            <button class="btn" onclick="window.print()">
+                <i class="fas fa-print"></i> Print
+            </button>
+            <button class="btn btn-danger" onclick="clearAllData()">
+                <i class="fas fa-broom"></i> Clear Data
+            </button>
+        </div>
+    </div>
+    
+    <!-- Month Tabs -->
+    <div class="sheet-tabs" id="sheetTabs">
+        <!-- Tabs will be added here by JavaScript -->
+    </div>
+    
+    <!-- Main Data Grid -->
+    <div class="excel-sheet">
+        <div class="excel-grid" id="excelGrid">
+            <!-- Headers -->
+            <div class="grid-cell grid-header">#</div>
+            <div class="grid-cell grid-header">Date</div>
+            <div class="grid-cell grid-header">Slip #</div>
+            <div class="grid-cell grid-header">Patient Name</div>
+            <div class="grid-cell grid-header">Age</div>
+            <div class="grid-cell grid-header">Gender</div>
+            <div class="grid-cell grid-header">Dr Name</div>
+            <div class="grid-cell grid-header">Location</div>
+            <div class="grid-cell grid-header">Branch</div>
+            <div class="grid-cell grid-header">Test Name</div>
+            <div class="grid-header grid-cell">Total</div>
+            <div class="grid-header grid-cell">Discount</div>
+            <div class="grid-header grid-cell">Outside Exp</div>
+            <div class="grid-header grid-cell">Paid</div>
+            <div class="grid-header grid-cell">Balance</div>
+            <!-- Data rows will be added here by JavaScript -->
+        </div>
+    </div>
+    
+    <!-- Summary Panels -->
+    <div class="panels-container" id="summaryPanels">
+        <div class="panel">
+            <div class="panel-header">
+                <span><i class="fas fa-calculator"></i> Monthly Summary</span>
+                <span id="summaryMonth">Jan 2026</span>
+            </div>
+            <div class="panel-content">
+                <div class="summary-item">
+                    <p>Total Patients: <strong id="totalPatients">0</strong></p>
+                    <p>Total Amount: <strong id="totalAmount">0</strong></p>
+                    <p>Total Discount: <strong id="totalDiscount">0</strong></p>
+                    <p>Total Outside Exp: <strong id="totalOutside">0</strong></p>
+                    <p>Total Paid: <strong id="totalPaid">0</strong></p>
+                    <p>Total Balance: <strong id="totalBalance">0</strong></p>
+                    <hr style="margin: 15px 0; border-color: #eee;">
+                    <p style="background: #e8f4ff; color: #1f4e7a; font-weight: bold;">
+                        Net Collection: <strong id="netCollection">0</strong>
+                    </p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <div class="panel-header">
+                <span><i class="fas fa-user-md"></i> Top Doctors</span>
+            </div>
+            <div class="panel-content" id="doctorSummary">
+                <!-- Will be filled by JavaScript -->
+            </div>
+        </div>
+        
+        <div class="panel">
+            <div class="panel-header">
+                <span><i class="fas fa-map-marker-alt"></i> Locations</span>
+            </div>
+            <div class="panel-content" id="locationSummary">
+                <!-- Will be filled by JavaScript -->
+            </div>
+        </div>
+    </div>
+    
+    <!-- Footer -->
+    <footer>
+        <p><i class="fas fa-stethoscope"></i> Medical Lab Billing System</p>
+        <p>Designed by <span class="developer">Dr. Asif Raza Abbasi</span></p>
+        <p>© 2026 | Offline Web Application</p>
+        <div style="margin-top: 15px; padding: 10px; background: #f8f9fa; border-radius: 5px; font-size: 0.9rem;">
+            <i class="fas fa-info-circle"></i> 
+            All data is stored in your browser. Use Export/Import to backup data.
+        </div>
+    </footer>
+    
+    <!-- Notification -->
+    <div class="notification" id="notification">
+        <span id="notificationText"></span>
+        <button onclick="hideNotification()" style="background:none; border:none; color:white; cursor:pointer;">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+
+    <script>
+        // ==================== MAIN DATA STORAGE ====================
+        const labDB = localforage.createInstance({
+            name: "MedicalLabDB",
+            storeName: 'lab_data'
+        });
+        
+        let appData = {
+            months: [],
+            doctors: ["Dr. Fahad", "Dr. Qasim", "Dr. Faizan"],
+            locations: ["Main City", "North Area", "South City"],
+            branches: ["Main Branch", "North Branch", "South Branch"],
+            currentMonth: 0
+        };
+        
+        // ==================== INITIALIZE APP ====================
+        document.addEventListener('DOMContentLoaded', async function() {
+            await loadAllData();
+            initializeDefaultData();
+            renderTabs();
+            renderGrid();
+            updateSummary();
+            setupAutoSave();
+            showNotification("Medical Lab Billing System Loaded Successfully!", "success");
+        });
+        
+        // ==================== DATA FUNCTIONS ====================
+        async function loadAllData() {
+            try {
+                const saved = await labDB.getItem('labData');
+                if (saved) {
+                    appData = saved;
+                    showNotification("Data loaded from storage", "success");
+                }
+            } catch (error) {
+                console.log("No previous data found");
+            }
+        }
+        
+        async function saveData() {
+            try {
+                await labDB.setItem('labData', appData);
+                showNotification("Data saved successfully!", "success");
+            } catch (error) {
+                showNotification("Error saving data", "error");
+            }
+        }
+        
+        function setupAutoSave() {
+            setInterval(saveData, 30000); // Auto-save every 30 seconds
+        }
+        
+        // ==================== DEFAULT DATA ====================
+        function initializeDefaultData() {
+            if (appData.months.length === 0) {
+                const currentDate = new Date();
+                const currentMonth = currentDate.toLocaleString('default', { month: 'long' });
+                const currentYear = currentDate.getFullYear();
+                
+                appData.months = [
+                    {
+                        name: `${currentMonth} ${currentYear}`,
+                        data: [
+                            {
+                                serial: 1,
+                                date: currentDate.toISOString().split('T')[0],
+                                slip: "1001",
+                                patient: "Sample Patient",
+                                age: 35,
+                                gender: "M",
+                                doctor: "Dr. Fahad",
+                                location: "Main City",
+                                branch: "Main Branch",
+                                test: "CBC + Blood Sugar",
+                                total: 1500,
+                                discount: 200,
+                                outside: 0,
+                                paid: 1300,
+                                balance: 0
+                            }
+                        ]
+                    }
+                ];
+            }
+        }
+        
+        // ==================== RENDER FUNCTIONS ====================
+        function renderTabs() {
+            const tabsContainer = document.getElementById('sheetTabs');
+            tabsContainer.innerHTML = '';
+            
+            appData.months.forEach((month, index) => {
+                const tab = document.createElement('div');
+                tab.className = `sheet-tab ${index === appData.currentMonth ? 'active' : ''}`;
+                tab.innerHTML = `${month.name} <span onclick="deleteMonth(${index})" style="margin-left:10px;color:#c00;cursor:pointer;">×</span>`;
+                tab.onclick = () => switchMonth(index);
+                tabsContainer.appendChild(tab);
+            });
+            
+            // Update current month display
+            if (appData.months[appData.currentMonth]) {
+                document.getElementById('currentMonth').textContent = appData.months[appData.currentMonth].name;
+                document.getElementById('summaryMonth').textContent = appData.months[appData.currentMonth].name;
+            }
+        }
+        
+        function renderGrid() {
+            const grid = document.getElementById('excelGrid');
+            // Clear existing rows except headers
+            while (grid.children.length > 15) {
+                grid.removeChild(grid.lastChild);
+            }
+            
+            const currentMonthData = appData.months[appData.currentMonth]?.data || [];
+            
+            currentMonthData.forEach((row, rowIndex) => {
+                // Create row cells
+                const cells = [
+                    row.serial,
+                    row.date,
+                    row.slip,
+                    row.patient,
+                    row.age,
+                    row.gender,
+                    row.doctor,
+                    row.location,
+                    row.branch,
+                    row.test,
+                    `₹${row.total}`,
+                    `₹${row.discount}`,
+                    `₹${row.outside}`,
+                    `₹${row.paid}`,
+                    `₹${row.balance}`
+                ];
+                
+                cells.forEach((cellValue, cellIndex) => {
+                    const cell = document.createElement('div');
+                    cell.className = 'grid-cell';
+                    cell.contentEditable = true;
+                    cell.textContent = cellValue;
+                    
+                    // Make special cells editable with specific behavior
+                    if (cellIndex === 10 || cellIndex === 11 || cellIndex === 12 || cellIndex === 13) {
+                        cell.onblur = (e) => updateRowValue(rowIndex, cellIndex, e.target.textContent);
+                    }
+                    
+                    grid.appendChild(cell);
+                });
+            });
+        }
+        
+        // ==================== MONTH OPERATIONS ====================
+        function addNewMonth() {
+            const monthName = prompt("Enter new month name (e.g., April 2026):");
+            if (monthName) {
+                appData.months.push({
+                    name: monthName,
+                    data: []
+                });
+                appData.currentMonth = appData.months.length - 1;
+                renderTabs();
+                renderGrid();
+                updateSummary();
+                saveData();
+                showNotification(`New month "${monthName}" added`, "success");
+            }
+        }
+        
+        function switchMonth(index) {
+            appData.currentMonth = index;
+            renderTabs();
+            renderGrid();
+            updateSummary();
+        }
+        
+        function deleteMonth(index) {
+            if (confirm(`Delete ${appData.months[index].name}? This cannot be undone!`)) {
+                appData.months.splice(index, 1);
+                if (appData.currentMonth >= appData.months.length) {
+                    appData.currentMonth = appData.months.length - 1;
+                }
+                renderTabs();
+                renderGrid();
+                updateSummary();
+                saveData();
+            }
+        }
+        
+        // ==================== ROW OPERATIONS ====================
+        function addNewRow() {
+            const currentMonth = appData.months[appData.currentMonth];
+            if (!currentMonth) return;
+            
+            const newRow = {
+                serial: currentMonth.data.length + 1,
+                date: new Date().toISOString().split('T')[0],
+                slip: "",
+                patient: "",
+                age: "",
+                gender: "",
+                doctor: "",
+                location: "",
+                branch: "",
+                test: "",
+                total: 0,
+                discount: 0,
+                outside: 0,
+                paid: 0,
+                balance: 0
+            };
+            
+            currentMonth.data.push(newRow);
+            renderGrid();
+            updateSummary();
+            saveData();
+            showNotification("New row added", "success");
+        }
+        
+        function deleteSelectedRow() {
+            const currentMonth = appData.months[appData.currentMonth];
+            if (!currentMonth || currentMonth.data.length === 0) return;
+            
+            if (confirm("Delete last row?")) {
+                currentMonth.data.pop();
+                // Update serial numbers
+                currentMonth.data.forEach((row, index) => {
+                    row.serial = index + 1;
+                });
+                
+                renderGrid();
+                updateSummary();
+                saveData();
+                showNotification("Row deleted", "warning");
+            }
+        }
+        
+        function updateRowValue(rowIndex, cellIndex, newValue) {
+            const row = appData.months[appData.currentMonth].data[rowIndex];
+            const numericValue = parseFloat(newValue.replace(/[^0-9.-]+/g, ""));
+            
+            switch(cellIndex) {
+                case 10: // Total
+                    row.total = isNaN(numericValue) ? 0 : numericValue;
+                    break;
+                case 11: // Discount
+                    row.discount = isNaN(numericValue) ? 0 : numericValue;
+                    break;
+                case 12: // Outside expense
+                    row.outside = isNaN(numericValue) ? 0 : numericValue;
+                    break;
+                case 13: // Paid
+                    row.paid = isNaN(numericValue) ? 0 : numericValue;
+                    break;
+            }
+            
+            // Calculate balance
+            row.balance = row.total - row.discount - row.paid;
+            if (row.balance < 0) row.balance = 0;
+            
+            renderGrid();
+            updateSummary();
+            saveData();
+        }
+        
+        // ==================== SUMMARY FUNCTIONS ====================
+        function updateSummary() {
+            const currentMonth = appData.months[appData.currentMonth];
+            if (!currentMonth) return;
+            
+            let totalPatients = currentMonth.data.length;
+            let totalAmount = 0;
+            let totalDiscount = 0;
+            let totalOutside = 0;
+            let totalPaid = 0;
+            let totalBalance = 0;
+            
+            // Calculate totals
+            currentMonth.data.forEach(row => {
+                totalAmount += (row.total || 0);
+                totalDiscount += (row.discount || 0);
+                totalOutside += (row.outside || 0);
+                totalPaid += (row.paid || 0);
+                totalBalance += (row.balance || 0);
+            });
+            
+            // Update display
+            document.getElementById('totalPatients').textContent = totalPatients;
+            document.getElementById('totalAmount').textContent = `₹${totalAmount}`;
+            document.getElementById('totalDiscount').textContent = `₹${totalDiscount}`;
+            document.getElementById('totalOutside').textContent = `₹${totalOutside}`;
+            document.getElementById('totalPaid').textContent = `₹${totalPaid}`;
+            document.getElementById('totalBalance').textContent = `₹${totalBalance}`;
+            document.getElementById('netCollection').textContent = `₹${totalPaid}`;
+            
+            // Update doctor summary
+            updateDoctorSummary();
+            updateLocationSummary();
+        }
+        
+        function updateDoctorSummary() {
+            const currentMonth = appData.months[appData.currentMonth];
+            if (!currentMonth) return;
+            
+            const doctorStats = {};
+            currentMonth.data.forEach(row => {
+                if (row.doctor) {
+                    if (!doctorStats[row.doctor]) {
+                        doctorStats[row.doctor] = { count: 0, total: 0 };
+                    }
+                    doctorStats[row.doctor].count++;
+                    doctorStats[row.doctor].total += (row.total || 0);
+                }
+            });
+            
+            let html = '';
+            Object.entries(doctorStats).forEach(([doctor, stats]) => {
+                html += `<div style="margin:8px 0; padding:8px; background:#f8f9fa; border-radius:5px;">
+                    <strong>${doctor}</strong><br>
+                    Patients: ${stats.count} | Total: ₹${stats.total}
+                </div>`;
+            });
+            
+            document.getElementById('doctorSummary').innerHTML = html || "<p>No data</p>";
+        }
+        
+        function updateLocationSummary() {
+            const currentMonth = appData.months[appData.currentMonth];
+            if (!currentMonth) return;
+            
+            const locationStats = {};
+            currentMonth.data.forEach(row => {
+                if (row.location) {
+                    if (!locationStats[row.location]) {
+                        locationStats[row.location] = { count: 0, total: 0 };
+                    }
+                    locationStats[row.location].count++;
+                    locationStats[row.location].total += (row.total || 0);
+                }
+            });
+            
+            let html = '';
+            Object.entries(locationStats).forEach(([location, stats]) => {
+                html += `<div style="margin:8px 0; padding:8px; background:#f8f9fa; border-radius:5px;">
+                    <strong>${location}</strong><br>
+                    Patients: ${stats.count} | Total: ₹${stats.total}
+                </div>`;
+            });
+            
+            document.getElementById('locationSummary').innerHTML = html || "<p>No data</p>";
+        }
+        
+        function showSummary() {
+            updateSummary();
+            document.getElementById('summaryPanels').scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        // ==================== EXPORT FUNCTIONS ====================
+        function exportToExcel() {
+            const currentMonth = appData.months[appData.currentMonth];
+            if (!currentMonth || currentMonth.data.length === 0) {
+                showNotification("No data to export", "warning");
+                return;
+            }
+            
+            let csvContent = "Serial,Date,Slip#,Patient Name,Age,Gender,Doctor,Location,Branch,Test Name,Total,Discount,Outside Exp,Paid,Balance\n";
+            
+            currentMonth.data.forEach(row => {
+                csvContent += `${row.serial},${row.date},${row.slip},"${row.patient}",${row.age},${row.gender},${row.doctor},${row.location},${row.branch},"${row.test}",${row.total},${row.discount},${row.outside},${row.paid},${row.balance}\n`;
+            });
+            
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            
+            link.setAttribute("href", url);
+            link.setAttribute("download", `${currentMonth.name.replace(/ /g, '_')}_data.csv`);
+            link.style.visibility = 'hidden';
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showNotification("Data exported to CSV file", "success");
+        }
+        
+        // ==================== DATA MANAGEMENT ====================
+        function clearAllData() {
+            if (confirm("Clear ALL data? This cannot be undone!")) {
+                appData = {
+                    months: [],
+                    doctors: ["Dr. Fahad", "Dr. Qasim", "Dr. Faizan"],
+                    locations: ["Main City", "North Area", "South City"],
+                    branches: ["Main Branch", "North Branch", "South Branch"],
+                    currentMonth: 0
+                };
+                
+                initializeDefaultData();
+                renderTabs();
+                renderGrid();
+                updateSummary();
+                saveData();
+                
+                showNotification("All data cleared", "success");
+            }
+        }
+        
+        // ==================== NOTIFICATION ====================
+        function showNotification(message, type = "info") {
+            const notification = document.getElementById('notification');
+            const text = document.getElementById('notificationText');
+            
+            text.textContent = message;
+            
+            // Set color based on type
+            const colors = {
+                success: "#217346",
+                error: "#c0392b",
+                warning: "#e67e22",
+                info: "#1f4e7a"
+            };
+            
+            notification.style.background = colors[type] || colors.info;
+            notification.style.display = 'flex';
+            
+            // Auto-hide after 5 seconds
+            setTimeout(hideNotification, 5000);
+        }
+        
+        function hideNotification() {
+            document.getElementById('notification').style.display = 'none';
+        }
+        
+        // ==================== KEYBOARD SHORTCUTS ====================
+        document.addEventListener('keydown', function(e) {
+            // Ctrl+S to save
+            if (e.ctrlKey && e.key === 's') {
+                e.preventDefault();
+                saveData();
+            }
+            
+            // Ctrl+N for new row
+            if (e.ctrlKey && e.key === 'n') {
+                e.preventDefault();
+                addNewRow();
+            }
+            
+            // Ctrl+E to export
+            if (e.ctrlKey && e.key === 'e') {
+                e.preventDefault();
+                exportToExcel();
+            }
+        });
+        
+        // ==================== HELP MESSAGE ====================
+        setTimeout(() => {
+            showNotification("💡 Tip: Use Ctrl+S to save, Ctrl+N for new row, Ctrl+E to export", "info");
+        }, 10000);
+    </script>
+</body>
+</html>
